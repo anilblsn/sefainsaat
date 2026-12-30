@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { API_BASE, VIDEOS_URL, normalizeBackendUrl } from '../../config/api';
+import { INTRO_VIDEOS as slides } from '../../data/introVideos';
 import { pickContent, useLang } from '../../utils/lang';
 import './Hero.css';
 
@@ -41,52 +41,9 @@ function Hero() {
   const lang = useLang();
   const aria = pickContent(ARIA, lang);
 
-  const [slides, setSlides] = useState([]);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isBuffering, setIsBuffering] = useState(false);
   const videoRefs = useRef([]);
-
-  useEffect(() => {
-    if (!API_BASE || !/^https?:\/\//i.test(API_BASE)) return undefined;
-    const link = document.createElement('link');
-    link.rel = 'preconnect';
-    link.href = API_BASE;
-    link.crossOrigin = 'anonymous';
-    document.head.appendChild(link);
-    return () => {
-      if (link.parentNode) link.parentNode.removeChild(link);
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch(VIDEOS_URL)
-      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((data) => {
-        if (cancelled || !data?.success || !Array.isArray(data.data)) return;
-        const items = data.data
-          .map((v) => {
-            const url = normalizeBackendUrl(v.url);
-            const rawName = v.name || '';
-            const numberMatch = rawName.match(/^(\d+)/);
-            const number = numberMatch ? parseInt(numberMatch[1], 10) : 0;
-            const title = rawName.replace(/^\d+\s*-\s*/, '').trim();
-            return { src: url, title, number };
-          })
-          .filter((x) => x.src && x.title)
-          .sort((a, b) => a.number - b.number);
-        if (!items.length) return;
-        setSlides(items);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (currentSlide >= slides.length) setCurrentSlide(0);
-  }, [slides.length, currentSlide]);
 
   const slideDistance = useCallback((i, current, total) => {
     if (!total) return 0;
@@ -107,7 +64,7 @@ function Hero() {
         } catch (e) {}
       }
     });
-  }, [currentSlide, slides, slideDistance]);
+  }, [currentSlide, slideDistance]);
 
   useEffect(() => {
     const v = videoRefs.current[currentSlide];
@@ -136,10 +93,9 @@ function Hero() {
       v.removeEventListener('waiting', onWaiting);
       v.removeEventListener('stalled', onStalled);
     };
-  }, [currentSlide, slides]);
+  }, [currentSlide]);
 
   const goToSlide = (index) => {
-    if (!slides.length) return;
     setCurrentSlide((index + slides.length) % slides.length);
   };
 
@@ -150,7 +106,7 @@ function Hero() {
       setCurrentSlide((prev) => (prev + 1) % slides.length);
     }, SLIDE_DURATION_MS);
     return () => clearTimeout(timer);
-  }, [slides.length, currentSlide, isBuffering]);
+  }, [currentSlide, isBuffering]);
 
   const toTitle = (s) =>
     s
@@ -158,10 +114,6 @@ function Hero() {
       .split(' ')
       .map((w) => (w ? w.charAt(0).toLocaleUpperCase('tr-TR') + w.slice(1) : w))
       .join(' ');
-
-  if (!slides.length) {
-    return <section className="hero hero--loading" aria-busy="true" />;
-  }
 
   return (
     <section className="hero">
